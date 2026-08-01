@@ -10,6 +10,9 @@ import {
 import { installPreviewBehaviors } from "../lib/preview-behaviors";
 import type { CheckResult } from "../lib/validators";
 
+/** The axe API as it appears on the audit frame's window. */
+type FrameAxe = { run: typeof import("axe-core").run };
+
 type Theme = "light" | "dark";
 type ToolBusy = "checks" | "reader" | "axe" | null;
 type ModalKind = "solution" | "reader" | "axe" | null;
@@ -585,12 +588,17 @@ export function LabApp() {
     let auditFrame: HTMLIFrameElement | null = null;
 
     try {
-      const { default: axe } = await import("axe-core");
-      const auditPreview = await createAxePreview(frameDocument, axe.source);
+      // Not `axe.source`: that string comes from Function.prototype.toString(),
+      // and the production minifier rewrites references inside axe's IIFE to
+      // module-scope names, so re-evaluating the text in the audit frame throws
+      // "t is not defined". Loading the shipped bundle as raw text keeps it
+      // self-contained. Works in dev too, where axe is served unminified.
+      const { default: axeSource } = await import("axe-core/axe.min.js?raw");
+      const auditPreview = await createAxePreview(frameDocument, axeSource);
       auditFrame = auditPreview.frame;
       const frameAxe = (
         auditPreview.frame.contentWindow as
-          | (Window & { axe?: { run: typeof axe.run } })
+          | (Window & { axe?: FrameAxe })
           | null
       )?.axe;
       if (!frameAxe) {
