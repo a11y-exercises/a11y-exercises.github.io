@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+.next/
+.vinext/
+*.tsbuildinfo
+
+# cloudflare / wrangler
+.wrangler/
+
+# local data
+db/*.sqlite
+db/*.sqlite-*
+db/*.db
+
+# env
+.env
+.env.*
+!.env.example
+
+# editor / os
+.DS_Store
+Thumbs.db
+.idea/
+*.log
