@@ -41,11 +41,18 @@ function editorTheme(mode: "light" | "dark") {
         color: dark ? "#82918d" : "#56615e",
         border: "0",
       },
-      ".cm-activeLine, .cm-activeLineGutter": {
+      // The selection layer sits at z-index -1, below the content, so an opaque
+      // active-line background would paint over it. Keep these translucent.
+      ".cm-activeLine": {
+        backgroundColor: dark ? "#17242299" : "#f0f7da99",
+      },
+      ".cm-activeLineGutter": {
         backgroundColor: dark ? "#172422" : "#f0f7da",
       },
-      ".cm-selectionBackground, ::selection": {
-        backgroundColor: dark ? "#37564f !important" : "#c7e9df !important",
+      // Native ::selection is force-hidden by CodeMirror, so only the drawn
+      // layer matters; the focused rule needs !important to beat the base theme.
+      "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
+        backgroundColor: dark ? "#3f6a60 !important" : "#a8dcca !important",
       },
       "&.cm-focused": {
         outline: "3px solid var(--focus)",
