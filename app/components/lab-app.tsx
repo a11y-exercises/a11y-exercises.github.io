@@ -60,25 +60,38 @@ function validExerciseIds(value: unknown): ExerciseId[] {
   );
 }
 
-function parseExerciseFromHash(): ExerciseId {
-  if (typeof window === "undefined") return 1;
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-  const parsed = Number(params.get("exercise"));
-  return exercises.some((exercise) => exercise.id === parsed)
-    ? (parsed as ExerciseId)
-    : 1;
+/**
+ * Every exercise has its own crawlable URL; exercise 1 also lives at "/".
+ * The trailing slash matches the exported directory layout, so static hosts
+ * serve it without a redirect.
+ */
+function exercisePath(exerciseId: ExerciseId) {
+  return `/exercise/${exerciseId}/`;
 }
 
-function updateHash(exerciseId: ExerciseId) {
-  window.location.hash = exerciseHash(exerciseId);
+function isExerciseId(value: number): value is ExerciseId {
+  return exercises.some((exercise) => exercise.id === value);
 }
 
-function exerciseHash(exerciseId: ExerciseId) {
-  const params = new URLSearchParams({
-    exercise: String(exerciseId),
-    file: "/index.html",
-  });
-  return `#${params.toString()}`;
+/**
+ * Read the exercise from the address bar, falling back to the id the route was
+ * rendered with. `#exercise=N` is the URL shape this app used before the
+ * per-exercise routes existed, kept so old links keep working.
+ */
+function parseExerciseFromLocation(fallback: ExerciseId): ExerciseId {
+  if (typeof window === "undefined") return fallback;
+
+  const fromPath = Number(window.location.pathname.match(/\/exercise\/(\d+)/)?.[1]);
+  if (isExerciseId(fromPath)) return fromPath;
+
+  const legacy = Number(
+    new URLSearchParams(window.location.hash.replace(/^#/, "")).get("exercise"),
+  );
+  return isExerciseId(legacy) ? legacy : fallback;
+}
+
+function pushExercisePath(exerciseId: ExerciseId) {
+  window.history.pushState(null, "", exercisePath(exerciseId));
 }
 
 function previewDocument(source: string): string {
@@ -229,13 +242,18 @@ function impactLabel(impact?: string | null) {
   return impact ? labels[impact] ?? impact : "not rated";
 }
 
-export function LabApp() {
-  const [currentId, setCurrentId] = useState<ExerciseId>(1);
+interface LabAppProps {
+  /** Exercise this route was prerendered for. */
+  initialExerciseId?: ExerciseId;
+}
+
+export function LabApp({ initialExerciseId = 1 }: LabAppProps) {
+  const [currentId, setCurrentId] = useState<ExerciseId>(initialExerciseId);
   const [drafts, setDrafts] =
     useState<Record<ExerciseId, string>>(initialDrafts);
   const [previewCode, setPreviewCode] = useState("");
   const [previewExerciseId, setPreviewExerciseId] =
-    useState<ExerciseId>(1);
+    useState<ExerciseId>(initialExerciseId);
   const [previewReady, setPreviewReady] = useState(false);
   const [progress, setProgress] =
     useState<ProgressState>(emptyProgress);
@@ -275,12 +293,12 @@ export function LabApp() {
   );
 
   useEffect(() => {
-    const syncFromHash = (moveFocus = false) => {
+    const syncFromLocation = (moveFocus = false) => {
       operationVersionRef.current += 1;
       if (moveFocus) pendingNavigationFocusRef.current = true;
-      setCurrentId(parseExerciseFromHash());
+      setCurrentId(parseExerciseFromLocation(initialExerciseId));
     };
-    const handleHashChange = () => syncFromHash(true);
+    const handlePopState = () => syncFromLocation(true);
     const timeout = window.setTimeout(() => {
       const storedDrafts = { ...initialDrafts };
       for (const item of exercises) {
@@ -317,18 +335,22 @@ export function LabApp() {
         setTheme("dark");
       }
 
-      syncFromHash();
+      syncFromLocation();
       setHydrated(true);
     }, 0);
 
-    if (!window.location.hash) updateHash(1);
-    window.addEventListener("hashchange", handleHashChange);
+    // Send legacy "#exercise=N" links to the real URL without adding history.
+    const legacy = parseExerciseFromLocation(initialExerciseId);
+    if (window.location.hash.includes("exercise=")) {
+      window.history.replaceState(null, "", exercisePath(legacy));
+    }
+    window.addEventListener("popstate", handlePopState);
 
     return () => {
       window.clearTimeout(timeout);
-      window.removeEventListener("hashchange", handleHashChange);
+      window.removeEventListener("popstate", handlePopState);
     };
-  }, []);
+  }, [initialExerciseId]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -388,7 +410,7 @@ export function LabApp() {
     operationVersionRef.current += 1;
     pendingNavigationFocusRef.current = true;
     setCurrentId(id);
-    updateHash(id);
+    pushExercisePath(id);
     window.scrollTo({
       top: 0,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -675,10 +697,14 @@ export function LabApp() {
         Skip to exercise
       </a>
       <header className="topbar">
+        {/* Plain anchor on purpose: the click handler switches exercises in
+            place, and next/link would remount the workspace. The href stays a
+            real URL so it is crawlable and opens in a new tab as expected. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
           className="brand"
-          href={exerciseHash(1)}
-          aria-label="A11y Lab — go to the first exercise"
+          href="/"
+          aria-label="Accessibility Exercises — go to the first exercise"
           onClick={(event) => {
             if (
               event.button !== 0 ||
@@ -748,6 +774,7 @@ export function LabApp() {
             </span>
           </div>
 
+
           <button
             className="icon-button"
             type="button"
@@ -775,7 +802,7 @@ export function LabApp() {
                 return (
                   <li key={item.id}>
                     <a
-                      href={exerciseHash(item.id)}
+                      href={exercisePath(item.id)}
                       className={`exercise-link ${status}`}
                       aria-current={item.id === currentId ? "step" : undefined}
                       onClick={(event) => {
@@ -1061,6 +1088,22 @@ export function LabApp() {
           </footer>
         </main>
       </div>
+
+      <footer className="site-footer">
+        <p>
+          Twenty exercises in web accessibility — WCAG 2.1 AA, WAI-ARIA and
+          semantic HTML.
+        </p>
+        <p>
+          <a href="https://github.com/a11y-exercises/a11y-exercises.github.io">
+            Source on GitHub
+          </a>
+          <span aria-hidden="true"> · </span>
+          <a href="https://github.com/a11y-exercises/a11y-exercises.github.io/blob/main/LICENSE">
+            MIT licence
+          </a>
+        </p>
+      </footer>
 
       <dialog
         className="tool-dialog"

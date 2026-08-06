@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   // Note: vinext 0.0.50 cannot combine `basePath` with `output: 'export'` —
   // the prerender server ignores the prefix and skips `/`.
   images: { unoptimized: true },
+  trailingSlash: true,
 };
 
 export default nextConfig;
