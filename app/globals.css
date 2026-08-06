@@ -191,6 +191,30 @@ a {
   gap: 18px;
 }
 
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  border-top: 1px solid var(--line);
+  padding: 20px 32px 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.site-footer a {
+  color: inherit;
+}
+
+.site-footer a:hover,
+.site-footer a:focus-visible {
+  color: var(--ink);
+}
+
 .progress-meter {
   display: grid;
   grid-template-columns: auto 104px;
@@ -1113,6 +1137,10 @@ a {
 
   .topbar-actions {
     gap: 8px;
+  }
+
+  .site-footer {
+    padding: 18px 13px 22px;
   }
 
   .mobile-exercise-picker select {
