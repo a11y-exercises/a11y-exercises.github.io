@@ -23,17 +23,13 @@ async function render() {
   );
 }
 
-test("server-renders the A11y Lab application shell", async () => {
+test("server-renders the application shell", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(
-    html,
-    /<title>A11y Lab — hands-on accessibility exercises<\/title>/i,
-  );
-  assert.match(html, /A11y Lab/);
+  assert.match(html, /<title>Accessibility Exercises — [^<]*<\/title>/i);
   assert.match(html, /Untangle the div soup/);
   assert.match(html, /aria-label="Workspace"/);
   assert.match(html, /\/index\.html/);
@@ -69,4 +65,72 @@ test("server-renders the A11y Lab application shell", async () => {
 
   const favicon = document.querySelector('link[rel="icon"]');
   assert.match(favicon?.getAttribute("href") ?? "", /\/icon\.png/i);
+});
+
+test("exposes the metadata search engines rely on", async () => {
+  const html = await (await render()).text();
+  const document = new JSDOM(html).window.document;
+
+  assert.equal(
+    document.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+    "https://a11y-exercises.github.io/",
+  );
+
+  const description = document
+    .querySelector('meta[name="description"]')
+    ?.getAttribute("content");
+  assert.ok(
+    description && description.length > 80 && description.length <= 165,
+    `description should be 80–165 chars, got ${description?.length}`,
+  );
+
+  for (const property of ["og:title", "og:description", "og:url", "og:image"]) {
+    assert.ok(
+      document.querySelector(`meta[property="${property}"]`),
+      `missing ${property}`,
+    );
+  }
+  assert.ok(document.querySelector('meta[name="twitter:card"]'));
+
+  const structuredData = document.querySelector(
+    'script[type="application/ld+json"]',
+  );
+  assert.ok(structuredData, "missing JSON-LD");
+  const parsed = JSON.parse(structuredData.textContent ?? "{}");
+  assert.equal(parsed["@type"], "LearningResource");
+  assert.equal(parsed.isAccessibleForFree, true);
+});
+
+test("links every exercise at its own crawlable URL", async () => {
+  const html = await (await render()).text();
+  const document = new JSDOM(html).window.document;
+
+  const hrefs = [...document.querySelectorAll("a.exercise-link")].map((link) =>
+    link.getAttribute("href"),
+  );
+  assert.equal(hrefs.length, 20);
+  for (let id = 1; id <= 20; id += 1) {
+    assert.ok(
+      hrefs.includes(`/exercise/${id}/`),
+      `exercise ${id} has no crawlable link`,
+    );
+  }
+});
+
+test("sitemap covers every exercise", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sitemap = readFileSync(
+    new URL("../public/sitemap.xml", import.meta.url),
+    "utf8",
+  );
+
+  // Exercise 1 is canonicalised to the site root, so it is listed as "/".
+  assert.match(sitemap, /<loc>https:\/\/a11y-exercises\.github\.io\/<\/loc>/);
+  for (let id = 2; id <= 20; id += 1) {
+    assert.match(
+      sitemap,
+      new RegExp(`<loc>https://a11y-exercises\\.github\\.io/exercise/${id}/</loc>`),
+      `sitemap is missing exercise ${id}`,
+    );
+  }
 });

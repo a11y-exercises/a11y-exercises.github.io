@@ -1,11 +1,17 @@
-# Accessibility exercises
+# Accessibility exercises — practise ARIA, WCAG and semantic HTML
 
 **→ [a11y-exercises.github.io](https://a11y-exercises.github.io/)**
 
 Twenty broken pages, waiting to be fixed. Each one drops you into an editor with
 markup that looks fine and reads badly — a heading that skips a level, a `div`
 pretending to be a button, an error message no screen reader will ever announce.
-You repair it in the browser; nothing to install.
+You repair it in the browser; nothing to install, no signup.
+
+Every exercise is checked against the real **accessibility tree** rather than
+against your source text, and ships with a **screen reader simulation** and an
+**axe-core audit** so you can hear and measure what you changed. The material
+follows **WCAG 2.1 AA** and the **WAI-ARIA Authoring Practices**, which is what
+the European Accessibility Act has required of many services since June 2025.
 
 ## How it works
 
@@ -51,4 +57,9 @@ npm test
 
 New exercises are welcome. Definitions live in
 [`app/lib/exercises.ts`](app/lib/exercises.ts), with their checks beside them in
-`app/lib/validators*.ts`.
+`app/lib/validators*.ts`. Untouched so far: data tables, composite widgets
+(comboboxes, tree views), and mobile gestures.
+
+## License
+
+[MIT](LICENSE).
