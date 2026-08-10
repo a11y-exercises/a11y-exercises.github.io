@@ -92,6 +92,13 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
         {children}
+        {/* Cloudflare Web Analytics — cookieless page views, no personal data. */}
+        <script
+          type="module"
+          defer
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon='{"token": "04e0a894534243c7b877806c8fa245d1"}'
+        />
       </body>
     </html>
   );
